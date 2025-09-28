@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="hr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Izbor izbornih kolegija – evidencija</title>
+  <style>
+    :root{
+      --bg:#0f172a;--muted:#1e293b;--card:#111827;--text:#e5e7eb;--sub:#94a3b8;
+      --ok:#10b981;--full:#ef4444;--acc:#22d3ee;--border:#223047
+    }
+    *{box-sizing:border-box;font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+    body{margin:0;background:var(--bg);color:var(--text)}
+    header{position:sticky;top:0;background:linear-gradient(180deg,var(--bg),rgba(15,23,42,.95));backdrop-filter:blur(8px);border-bottom:1px solid #1f2937;z-index:9}
+    header .wrap{max-width:1200px;margin:auto;padding:12px 16px;display:flex;align-items:center;gap:12px}
+    h1{font-size:22px;margin:0}
+    .hint{color:var(--sub);font-size:12px}
+    main{max-width:1200px;margin:auto;padding:16px;display:grid;grid-template-columns:1fr 480px;gap:16px}
+    .card{background:var(--card);border:1px solid #1f2937;border-radius:16px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+    .card h2{margin:0 0 10px 0;font-size:18px}
+    .row{display:flex;gap:10px;align-items:center}
+    .grid{display:grid;gap:10px}
+    .cols-2{grid-template-columns:1fr 1fr}
+    input,select,button,textarea{background:#0b1220;color:var(--text);border:1px solid var(--border);border-radius:12px;padding:10px 12px;font-size:14px;outline:none}
+    select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,#6b7280 50%),linear-gradient(135deg,#6b7280 50%,transparent 50%);
+      background-position:calc(100% - 18px) calc(50% - 3px),calc(100% - 12px) calc(50% - 3px);background-size:6px 6px,6px 6px;background-repeat:no-repeat}
+    textarea{resize:vertical;min-height:88px}
+    button{cursor:pointer;transition:.15s}
+    button:hover{transform:translateY(-1px)}
+    .btn{padding:10px 14px;border-radius:12px}
+    .btn.primary{background:#0b1220;border-color:#2b3a50}
+    .btn.ghost{background:transparent}
+    .btn.danger{border-color:#7f1d1d;color:#fecaca}
+    .pill{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:18px;padding:6px 10px}
+    .pill input[type="file"]{border:0;background:transparent;padding:0}
+    table{width:100%;border-collapse:collapse}
+    th,td{border-bottom:1px solid #233147;padding:8px;font-size:14px}
+    th{color:var(--sub);text-align:left;position:sticky;top:0;background:var(--card)}
+    .badge{font-size:12px;border:1px solid #2b3a50;border-radius:999px;padding:2px 8px}
+    .ok{color:#a7f3d0;border-color:#064e3b}
+    .full{color:#fecaca;border-color:#4c1d1d}
+    .warn{color:#fde68a;border-color:#92400e}
+    .muted{color:var(--sub)}
+    .small{font-size:12px}
+    .actions button{padding:6px 10px;font-size:12px}
+    .divider{border:0;border-top:1px solid #233147;margin:16px 0}
+    .seg{display:inline-flex;border:1px solid var(--border);border-radius:12px;overflow:hidden}
+    .seg button{border:0;background:#0b1220;padding:8px 12px}
+    .seg button.active{background:#0f1a2e;color:#a7f3d0;border-bottom:2px solid var(--acc)}
+    @media (max-width:980px){main{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>Izbor izbornih kolegija – evidencija</h1>
+      <div class="hint">Uvoz → cohort → 4 kolegija (20 ECTS). Desno: sažetak i uređivanje popisa kolegija.</div>
+      <div id="dirtyBadge" class="badge warn" style="margin-left:auto;display:none">Nespremljene izmjene</div>
+    </div>
+  </header>
+
+  <main>
+    <!-- LIJEVO -->
+    <section class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:6px">
+        <div class="seg">
+          <button id="tabReg"  class="active">Redoviti</button>
+          <button id="tabPt">Izvanredni</button>
+        </div>
+      </div>
+
+      <div class="grid cols-2">
+        <div>
+          <h2>Uvoz studenata</h2>
+          <div class="grid">
+            <label class="pill">Uvezi CSV
+              <input id="importCsv" type="file" accept=".csv,text/csv"/>
+            </label>
+            <textarea id="pasteNames" placeholder="Zalijepi imena i prezimena – jedan student po retku"></textarea>
+            <div class="row">
+              <button id="addPasted" class="btn primary">Dodaj iz teksta</button>
+              <button id="clearStudents" class="btn danger">Obriši sve studente</button>
+            </div>
+
+            <h2>Postavke</h2>
+            <div class="row">
+              <label for="capInput" class="small muted">Kapacitet (max po kolegiju):</label>
+              <input id="capInput" type="number" min="1" value="35" style="width:100px"/>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h2>Trenutni student</h2>
+          <div class="grid">
+            <select id="currentStudent"></select>
+            <div class="row">
+              <div class="pill">Preostalo ECTS: <b id="ectsLeft">20</b></div>
+              <span id="statusBadge" class="badge small muted">—</span>
+            </div>
+
+            <div>
+              <label class="small muted">Odaberi 4 kolegija</label>
+              <div class="grid">
+                <select class="choice"></select>
+                <select class="choice"></select>
+                <select class="choice"></select>
+                <select class="choice"></select>
+              </div>
+            </div>
+
+            <div class="row">
+              <button id="saveStudent" class="btn primary">Spremi odabir</button>
+              <button id="clearForm" class="btn ghost">Očisti</button>
+              <button id="exportExcel" class="btn primary"><b>Izvezi u Excel (.xlsx)</b></button>
+              <button id="exportBackup" class="btn ghost">Sigurnosna kopija (JSON)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <hr class="divider"/>
+
+      <h2>Popis studenata</h2>
+      <div style="max-height:340px;overflow:auto">
+        <table id="studentTable">
+          <thead>
+            <tr><th>Student</th><th>Odabiri</th><th>ECTS</th><th>Status</th><th></th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- DESNO -->
+    <section class="card">
+      <h2>Pregled i uređivanje kolegija</h2>
+
+      <!-- MASOVNI UNOS KOLEGIJA -->
+      <div class="grid" style="margin-bottom:8px">
+        <textarea id="bulkCourses" placeholder="Dodaj više kolegija – jedan po retku"></textarea>
+        <div class="row">
+          <button id="addCoursesBulk" class="btn primary">Dodaj kolegije</button>
+          <input id="searchCourse" placeholder="Pretraži kolegije…" style="flex:1"/>
+          <button id="exportCoursesCsv" class="btn ghost">Izvezi CSV</button>
+        </div>
+      </div>
+
+      <div style="max-height:640px;overflow:auto">
+        <table id="courseTable">
+          <thead>
+            <tr><th>Kolegij</th><th>Upisano (puta)</th><th>Status</th><th></th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+<script>
+(function(){
+  // ===== NW.js okruženje =====
+  const fs = (window.require ? window.require('fs') : null);
+  const path = (window.require ? window.require('path') : null);
+
+  // ===== Konstante =====
+  const ECTS_TARGET = 20;
+  const ECTS_PER_COURSE = 5;
+  const PT_EXCLUDE = "Poslovanje u turizmu";
+
+  // inicijalni popis ako nema state-a
+  const ALL_COURSES = [
+    "Analiza poslovanja poduzeća","Cirkularna ekonomija",
+    "Društveno odgovorno poslovanje i održivost","Ekonomika sporta",
+    "Financijsko izvještavanje","Globalno gospodarstvo","Istraživanje tržišta",
+    "Izazovi klimatskih promjena","Laboratorij poslovnih ideja","Označiteljski jezici",
+    "Poduzetnički menadžment","Poslovanje u poljoprivredi","Poslovanje u turizmu",
+    "Razvoj EU projekata","Regionalna ekonomija","Stručna praksa",
+    "Upravljanje projektima","Urbana ekonomija"
+  ];
+
+  // ===== Autosave =====
+  const AUTOSAVE_MS = 15000, DEBOUNCE_MS = 1500;
+  let isDirty=false, lastChangeAt=0, autosaveTimer=null;
+  function markDirty(){ isDirty=true; lastChangeAt=Date.now(); $('#dirtyBadge').style.display='inline-block'; }
+  function markSaved(){ isDirty=false; $('#dirtyBadge').style.display='none'; }
+  function ensureAutosaveLoop(){ if(autosaveTimer) return; autosaveTimer=setInterval(()=>{ if(!isDirty) return; if(Date.now()-lastChangeAt<DEBOUNCE_MS) return; persist(); markSaved(); }, AUTOSAVE_MS); }
+
+  // ===== State & persist =====
+  function loadInitialState(){
+    let loaded=null;
+    if(fs && path){
+      try{
+        const base=process.cwd();
+        const s=path.join(base,'state.json'); const b=path.join(base,'backup.json');
+        if(fs.existsSync(s)) loaded=JSON.parse(fs.readFileSync(s,'utf-8'));
+        else if(fs.existsSync(b)) loaded=JSON.parse(fs.readFileSync(b,'utf-8'));
+      }catch(e){ console.error('Učitavanje:', e); }
+    }else{
+      try{ loaded = JSON.parse(localStorage.getItem('izbor-kolegija-v3')||'null'); }catch{}
+    }
+    if(!loaded) loaded={ students:{reg:[],pt:[]}, courses:[...ALL_COURSES], cap:35 };
+    if(!loaded.students) loaded.students={reg:[],pt:[]};
+    if(!loaded.courses) loaded.courses=[...ALL_COURSES];
+    if(!loaded.cap) loaded.cap=35;
+    return loaded;
+  }
+  let state = loadInitialState();
+  let cohort = 'reg'; // 'reg' ili 'pt'
+
+  function persist(){
+    try{
+      const data=JSON.stringify(state,null,2);
+      if(fs && path){ const base=process.cwd(); fs.writeFileSync(path.join(base,'state.json'),data,'utf-8'); fs.writeFileSync(path.join(base,'backup.json'),data,'utf-8'); }
+      else{ localStorage.setItem('izbor-kolegija-v3', data); }
+    }catch(e){ console.error('Spremanje:', e); }
+  }
+
+  // ===== Helpers =====
+  const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
+  function currentCourses(){ return cohort==='pt' ? state.courses.filter(c=>c!==PT_EXCLUDE) : state.courses; }
+  function currentStudents(){ return state.students[cohort]; }
+
+  function courseCounts(){
+    const counts=Object.fromEntries(currentCourses().map(c=>[c,0]));
+    currentStudents().forEach(s=> s.courses.forEach(c=>{ if(counts[c]!=null) counts[c]++; }));
+    return counts;
+  }
+
+  // ===== Render =====
+  function renderCourseTable(){
+    const term = ($('#searchCourse').value||'').toLowerCase();
+    const tb=$("#courseTable tbody"); tb.innerHTML="";
+    const counts=courseCounts();
+    Object.entries(counts)
+      .filter(([n])=> n.toLowerCase().includes(term))
+      .sort((a,b)=> b[1]-a[1])
+      .forEach(([n,c])=>{
+        const full=c>=state.cap;
+        const tr=document.createElement('tr');
+        tr.innerHTML=`<td>${n}</td><td>${c}</td><td><span class="badge ${full?'full':'ok'}">${full?'popunjeno':'dostupan'}</span></td>
+                      <td class="actions"><button data-course="${encodeURIComponent(n)}" class="btn danger" style="padding:6px 10px">Obriši</button></td>`;
+        tb.appendChild(tr);
+      });
+  }
+  function renderStudentSelect(){
+    const sel=$("#currentStudent");
+    const idx = sel.value ? +sel.value : -1;
+    sel.innerHTML='<option value="">— odaberi studenta —</option>'+currentStudents().map((s,i)=>`<option value="${i}">${s.name}${s.courses.length===4?' ✓':''}</option>`).join('');
+    if(idx>=0 && idx<currentStudents().length) sel.value = idx;
+  }
+  function renderStudentTable(){
+    const tb=$("#studentTable tbody"); tb.innerHTML="";
+    currentStudents().forEach((s,i)=>{
+      const ects=s.courses.length*ECTS_PER_COURSE;
+      const status = s.courses.length===4 ? '<span class="badge ok">dovršeno</span>' : '<span class="badge">nedostaje</span>';
+      tb.innerHTML += `<tr><td>${s.name}</td><td class="small">${s.courses.join("<br>")}</td><td>${ects}</td><td>${status}</td>
+        <td class="actions"><button data-i="${i}" class="btn danger" style="padding:6px 10px">Obriši</button></td></tr>`;
+    });
+  }
+  function fillCourseSelects(){
+    const counts=courseCounts(), courses=currentCourses();
+    $$(".choice").forEach(sel=>{
+      const keep=sel.value;
+      sel.innerHTML='<option value="">— odaberi —</option>'+courses.map(c=>{
+        const full=(counts[c]||0)>=state.cap;
+        const dis = full && c!==keep ? 'disabled' : '';
+        const label = c + (full && c!==keep ? ' (popunjeno)' : '');
+        return `<option value="${c}" ${dis}>${label}</option>`;
+      }).join('');
+      if(Array.from(sel.options).some(o=>o.value===keep)) sel.value=keep; else sel.value='';
+    });
+  }
+  function updateECTSLeft(){
+    const count=$$(".choice").filter(s=>s.value).length;
+    $("#ectsLeft").textContent=Math.max(0, 20-count*ECTS_PER_COURSE);
+    const badge=$("#statusBadge"); badge.textContent = count===4 ? 'spremno za spremanje' : `${4-count} odabira preostalo`;
+  }
+  function renderAll(){ renderStudentSelect(); renderStudentTable(); renderCourseTable(); fillCourseSelects(); updateECTSLeft(); $('#capInput').value=state.cap; }
+
+  // ===== CSV & Excel =====
+  function toCSV(rows){ return rows.map(r=> r.map(v=> '"'+String(v).replaceAll('"','""')+'"').join(',')).join('\n'); }
+  function download(name, text, mime='text/csv'){ const blob=new Blob([text],{type:mime}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); URL.revokeObjectURL(a.href); }
+  function exportCoursesCsv(){
+    const head = ["Kolegij","Upisano (puta)","Status"]; const counts = courseCounts();
+    const rows = Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([n,c])=>[n,c, c>=state.cap?'Popunjen':'Dostupan']);
+    download(`kolegiji_${cohort==='reg'?'redoviti':'izvanredni'}.csv`, toCSV([head, ...rows])); markSaved();
+  }
+  async function ensureXLSX(){ if(window.XLSX) return true; try{
+      await new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js'; s.onload=res; s.onerror=rej; document.head.appendChild(s); });
+      return !!window.XLSX;
+    }catch{ return false; } }
+  function aoaStudents(list){ const head=["Student","Kolegij 1","Kolegij 2","Kolegij 3","Kolegij 4","ECTS"]; const rows=list.map(s=>[s.name,s.courses[0]||'',s.courses[1]||'',s.courses[2]||'',s.courses[3]||'',s.courses.length*ECTS_PER_COURSE]); return [head,...rows]; }
+  function aoaCoursesFor(list, courses, cap){ const counts=Object.fromEntries(courses.map(c=>[c,0])); list.forEach(s=> s.courses.forEach(c=>{ if(counts[c]!=null) counts[c]++; })); const head=["Kolegij","Upisano (puta)","Status"]; const rows=Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([n,c])=>[n,c,c>=cap?'Popunjen':'Dostupan']); return [head,...rows]; }
+  function aoaSkupna(list){ const head=["Student","Kolegij","ECTS"]; const rows=[]; list.forEach(s=> s.courses.forEach(c=> rows.push([s.name,c,ECTS_PER_COURSE]))); return [head,...rows]; }
+  async function exportExcel(){
+    const ok=await ensureXLSX(); if(!ok){ alert('Za .xlsx export potreban je internet (učitava se knjižnica). CSV radi i offline.'); return; }
+    const wb=XLSX.utils.book_new();
+    const regList = state.students.reg, ptList = state.students.pt;
+    const regCourses = state.courses, ptCourses = state.courses.filter(c=>c!==PT_EXCLUDE);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoaStudents(regList)), 'Studenti – redoviti');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoaCoursesFor(regList, regCourses, state.cap)), 'Kolegiji – redoviti');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoaSkupna(regList)), 'Skupna – redoviti');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoaStudents(ptList)),  'Studenti – izvanredni');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoaCoursesFor(ptList, ptCourses, state.cap)),  'Kolegiji – izvanredni');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoaSkupna(ptList)),  'Skupna – izvanredni');
+    XLSX.writeFile(wb,'izborni_kolegiji.xlsx'); markSaved();
+  }
+  function exportBackup(){ download('backup.json', JSON.stringify(state,null,2), 'application/json'); markSaved(); }
+
+  // ===== Uvoz studenata =====
+  function addStudentsFromText(txt){
+    txt.split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach(n=> currentStudents().push({name:n,courses:[]}));
+    markDirty(); persist(); renderAll();
+  }
+  function handleCsv(file){
+    const fr = new FileReader();
+    fr.onload = ()=>{
+      const text = fr.result.replace(/\r/g,'').trim();
+      const rows = text.split('\n').map(line=> line.split(/,|;|\t/));
+      if(rows.length===0) return;
+      const header = rows[0].map(h=> (h||'').toString().trim().toLowerCase());
+      const idxFull = header.findIndex(h=> ['ime i prezime','ime prezime','fullname','name','ime i prezime:'].includes(h));
+      const idxIme  = header.findIndex(h=> ['ime','first name','firstname'].includes(h));
+      const idxPrez = header.findIndex(h=> ['prezime','last name','lastname'].includes(h));
+      rows.slice(1).forEach(cols=>{
+        let name='';
+        if(idxFull>=0) name = cols[idxFull]||'';
+        else if(idxIme>=0 && idxPrez>=0) name = `${cols[idxIme]||''} ${cols[idxPrez]||''}`;
+        else name = cols[0]||'';
+        name=(name||'').toString().trim();
+        if(name) currentStudents().push({name, courses:[]});
+      });
+      markDirty(); persist(); renderAll();
+    };
+    fr.readAsText(file);
+  }
+
+  // ===== Masovni unos kolegija + brisanje =====
+  function addCoursesFromText(txt){
+    const lines = txt.split(/\n+/).map(s=>s.trim()).filter(Boolean);
+    let added = 0;
+    lines.forEach(n=>{
+      if(!state.courses.includes(n)){
+        state.courses.push(n);
+        added++;
+      }
+    });
+    if(added===0){ alert('Nema novih kolegija za dodati.'); return; }
+    markDirty(); persist(); renderAll();
+  }
+  function deleteCourse(name){
+    if(!confirm('Obrisati kolegij: '+name+' ?')) return;
+    // ukloni iz globalnog popisa
+    state.courses = state.courses.filter(c=> c!==name);
+    // ukloni iz odabira svih studenata (oba cohorte)
+    ['reg','pt'].forEach(g=>{
+      state.students[g].forEach(s=>{
+        if(s.courses && s.courses.length){
+          s.courses = s.courses.filter(c=> c!==name);
+        }
+      });
+    });
+    markDirty(); persist(); renderAll();
+  }
+
+  // ===== Akcije =====
+  function setCurrentStudent(i){
+    $('#currentStudent').value=i;
+    const s=currentStudents()[i]; if(!s) return;
+    $$('.choice').forEach((el,idx)=> el.value = s.courses[idx]||'');
+    updateECTSLeft();
+  }
+  function saveCurrent(){
+    const idx=$('#currentStudent').value; if(idx==='') return alert('Odaberi studenta.');
+    const s=currentStudents()[+idx]; if(!s) return;
+    const picks=$$('.choice').map(e=>e.value).filter(Boolean);
+    const unique=[...new Set(picks)];
+    if(unique.length!==4) return alert('Unesi točno 4 kolegija (20 ECTS).');
+    const counts=courseCounts();
+    for(const c of unique){ if((counts[c]||0)>=state.cap && !s.courses.includes(c)) return alert('Kolegij je popunjen: '+c); }
+    s.courses=unique; markDirty(); persist(); renderAll(); setCurrentStudent(+idx);
+  }
+  function deleteStudent(i){
+    currentStudents().splice(i,1); markDirty(); persist(); renderAll();
+  }
+  function switchCohort(which){
+    cohort=which;
+    $('#tabReg').classList.toggle('active', cohort==='reg');
+    $('#tabPt').classList.toggle('active',  cohort==='pt');
+    $('#currentStudent').value=''; $$('.choice').forEach(s=>s.value=''); renderAll();
+  }
+
+  // ===== Events =====
+  $('#tabReg').addEventListener('click', ()=> switchCohort('reg'));
+  $('#tabPt').addEventListener('click',  ()=> switchCohort('pt'));
+
+  $('#addPasted').addEventListener('click', ()=> addStudentsFromText($('#pasteNames').value));
+  $('#importCsv').addEventListener('change', e=>{ const f=e.target.files[0]; if(f) handleCsv(f); });
+  $('#clearStudents').addEventListener('click', ()=>{ if(!confirm('Obrisati SVE studente ovog cohorte?')) return; state.students[cohort]=[]; markDirty(); persist(); renderAll(); });
+
+  $('#currentStudent').addEventListener('change', e=>{ const i=+e.target.value; if(Number.isInteger(i)) setCurrentStudent(i); });
+  $$('.choice').forEach(sel=> sel.addEventListener('change', updateECTSLeft));
+  $('#saveStudent').addEventListener('click', saveCurrent);
+  $('#clearForm').addEventListener('click', ()=>{ $$('.choice').forEach(s=>s.value=''); updateECTSLeft(); });
+
+  $('#studentTable').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; const i=+b.dataset.i; deleteStudent(i); });
+
+  $('#addCoursesBulk').addEventListener('click', ()=> addCoursesFromText($('#bulkCourses').value));
+  $('#courseTable').addEventListener('click', e=>{
+    const btn = e.target.closest('button[data-course]');
+    if(!btn) return;
+    const name = decodeURIComponent(btn.dataset.course);
+    deleteCourse(name);
+  });
+
+  $('#searchCourse').addEventListener('input', renderCourseTable);
+  $('#exportCoursesCsv').addEventListener('click', exportCoursesCsv);
+  $('#exportExcel').addEventListener('click', exportExcel);
+  $('#exportBackup').addEventListener('click', exportBackup);
+  $('#capInput').addEventListener('change', ()=>{
+    const v=Math.max(1, +$('#capInput').value||35);
+    state.cap=v; markDirty(); persist(); renderAll();
+  });
+
+  // init
+  function updateECTSLeft(){ const count=$$('.choice').filter(s=>s.value).length; $('#ectsLeft').textContent=Math.max(0, 20-count*ECTS_PER_COURSE); const badge=$('#statusBadge'); badge.textContent = count===4 ? 'spremno za spremanje' : `${4-count} odabira preostalo`; }
+  function renderAll(){ renderStudentSelect(); renderStudentTable(); renderCourseTable(); fillCourseSelects(); updateECTSLeft(); $('#capInput').value=state.cap; }
+  renderAll(); ensureAutosaveLoop();
+  window.addEventListener('beforeunload', ()=>{ try{ persist(); }catch(_){} });
+
+  // quick CSV newline self-test
+  (function(){ const rows=[["A","B"],[1,2]]; const s=rows.map(r=>r.join(',')).join('\n'); console.assert(s.includes('\n'),'CSV \\n'); })();
+})();
+</script>
+</body>
+</html>
